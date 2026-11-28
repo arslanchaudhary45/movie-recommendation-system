@@ -1,0 +1,133 @@
+{% extends "base.html" %}
+
+{% block content %}
+<div class="stats">
+  <div class="stat"><div class="label">Movies in catalog</div><div class="value">{{ stats.movies }}</div></div>
+  <div class="stat"><div class="label">Genres</div><div class="value">{{ stats.genres }}</div></div>
+  <div class="stat"><div class="label">Your ratings</div><div class="value">{{ stats.rated }}</div></div>
+  <div class="stat"><div class="label">Your average rating</div><div class="value">{{ stats.avg_user_rating }}</div></div>
+</div>
+
+<div class="card">
+  <h2>Get recommendations</h2>
+  <p class="help">Pick movies you liked and/or genres you enjoy. Recommendations are content-based: genre overlap, same director, shared cast and nearby release years — plus the catalog rating. Movies you rated 4–5 stars count as liked automatically.</p>
+  <form method="post" action="{{ url_for('recommend') }}">
+    <div class="form-row">
+      <div class="field">
+        <label for="liked">Movies you liked</label>
+        <select id="liked" name="liked" multiple size="5">
+          {% for m in catalog %}
+          <option value="{{ m.id }}">{{ m.title }} ({{ m.year }})</option>
+          {% endfor %}
+        </select>
+        <span class="help">Hold Ctrl/Cmd to pick several.</span>
+      </div>
+      <div class="field">
+        <label for="genre">Preferred genres</label>
+        <select id="genre" name="genre" multiple size="5">
+          {% for g in genres %}
+          <option value="{{ g }}">{{ g }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="field">
+        <label for="min_rating">Minimum catalog rating</label>
+        <input type="number" id="min_rating" name="min_rating" value="0" min="0" max="10" step="0.1">
+      </div>
+    </div>
+    <button class="btn" type="submit">Recommend movies</button>
+  </form>
+</div>
+
+{% if recs is not none %}
+<div class="card">
+  <h2>Recommended for you</h2>
+  {% if recs %}
+  <table>
+    <thead><tr><th>#</th><th>Movie</th><th>Genres</th><th>Rating</th><th>Score</th><th>Why</th></tr></thead>
+    <tbody>
+      {% for r in recs %}
+      <tr>
+        <td class="num">{{ loop.index }}</td>
+        <td><strong>{{ r.movie.title }}</strong> ({{ r.movie.year }})<br><span class="help">{{ r.movie.director }} &middot; {{ r.movie.cast|join(', ') }}</span></td>
+        <td>{% for g in r.movie.genres %}<span class="badge indigo">{{ g }}</span> {% endfor %}</td>
+        <td class="num">&#9733; {{ r.movie.rating }}</td>
+        <td class="num">{{ r.score }}</td>
+        <td>{{ r.reasons|join('; ') }}</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  {% else %}
+  <p class="empty">No recommendations found — try different preferences or a lower minimum rating.</p>
+  {% endif %}
+</div>
+{% endif %}
+
+<div class="card">
+  <h2>Catalog</h2>
+  <form method="get" action="{{ url_for('index') }}">
+    <div class="form-row">
+      <div class="field">
+        <label for="query">Search title, director or cast</label>
+        <input type="text" id="query" name="query" placeholder="e.g. Nolan" value="{{ query }}">
+      </div>
+      <div class="field">
+        <label for="genre-filter">Genre</label>
+        <select id="genre-filter" name="genre">
+          <option value="">All genres</option>
+          {% for g in genres %}
+          <option value="{{ g }}" {{ 'selected' if genre == g else '' }}>{{ g }}</option>
+          {% endfor %}
+        </select>
+      </div>
+    </div>
+    <button class="btn secondary" type="submit">Search</button>
+  </form>
+  {% if catalog %}
+  <table style="margin-top: 12px;">
+    <thead><tr><th>Movie</th><th>Genres</th><th>Rating</th><th>Your rating</th></tr></thead>
+    <tbody>
+      {% for m in catalog %}
+      <tr>
+        <td><strong>{{ m.title }}</strong> ({{ m.year }})<br><span class="help">{{ m.director }} &middot; {{ m.cast|join(', ') }}</span></td>
+        <td>{% for g in m.genres %}<span class="badge indigo">{{ g }}</span> {% endfor %}</td>
+        <td class="num">&#9733; {{ m.rating }}</td>
+        <td>
+          <form class="inline" method="post" action="{{ url_for('rate', movie_id=m.id) }}">
+            <select name="stars">
+              {% for s in range(1, 6) %}<option value="{{ s }}">{{ s }}&#9733;</option>{% endfor %}
+            </select>
+            <button class="btn small" type="submit">Rate</button>
+          </form>
+          {% if m.id in rated_ids %}
+          <form class="inline" method="post" action="{{ url_for('unrate', movie_id=m.id) }}">
+            <button class="btn small danger" type="submit">Remove</button>
+          </form>
+          {% endif %}
+        </td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  {% else %}
+  <p class="empty">No movies match your search.</p>
+  {% endif %}
+</div>
+
+<div class="card">
+  <h2>Your ratings</h2>
+  {% if ratings %}
+  <table>
+    <thead><tr><th>Movie</th><th>Stars</th><th>Created</th></tr></thead>
+    <tbody>
+      {% for r in ratings %}
+      <tr><td><strong>{{ r.title }}</strong></td><td class="num">{{ r.stars }}/5</td><td>{{ r.created }}</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  {% else %}
+  <p class="empty">No ratings yet. Rate a movie above — 4–5 star ratings feed your recommendations.</p>
+  {% endif %}
+</div>
+{% endblock %}
